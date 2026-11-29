@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PumpTrainer</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0f1923;
+    --card: #1a2635;
+    --line: #243040;
+    --text: #ffffff;
+    --text2: #e0eeff;
+    --muted: #8899aa;
+    --accent: #2196F3;
+    --ok: #66bb6a;
+    --bad: #ef5350;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 16px 32px;
+  }
+  .header { text-align: center; margin-bottom: 20px; padding-top: 8px; }
+  .header .logo { font-size: 40px; margin-bottom: 4px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+    max-width: 480px;
+    border: 1px solid var(--line);
+    margin-bottom: 12px;
+  }
+  .section-title { font-size: 11px; color: #5577aa; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .topic-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #1e2d3d; font-size: 13px; color: #cdd5e0; }
+  .topic-item:last-child { border-bottom: none; }
+  .topic-item .name { flex: 1; }
+  .topic-item .stat { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #243040; color: var(--muted); }
+  .stat.good { background: #0d2d1a; color: var(--ok); }
+  .stat.mid { background: #3a2a10; color: #ffb74d; }
+  .stat.low { background: #2d1515; color: var(--bad); }
+  .progress-bar { background: var(--line); border-radius: 8px; height: 6px; margin-bottom: 16px; overflow: hidden; }
+  .progress-fill { background: linear-gradient(90deg, #2196F3, #00BCD4); height: 100%; border-radius: 8px; transition: width 0.4s ease; }
+  .question-num { font-size: 11px; color: #5577aa; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .topic-badge { display: inline-block; background: #1e3a5f; color: #64b5f6; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; margin-bottom: 12px; text-transform: uppercase; }
+  .question-text { font-size: 16px; line-height: 1.6; color: var(--text2); margin-bottom: 18px; }
+  textarea {
+    width: 100%; background: var(--bg); border: 2px solid var(--line); border-radius: 12px;
+    color: var(--text); font-size: 16px; padding: 12px; resize: none; min-height: 100px;
+    font-family: inherit; line-height: 1.5;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea::placeholder { color: #445566; }
+  textarea:disabled { opacity: 0.7; }
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 15px; font-weight: 700;
+    cursor: pointer; margin-top: 10px; transition: transform 0.1s, opacity 0.2s; color: #fff; font-family: inherit;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; }
+  .btn-primary { background: linear-gradient(135deg, #2196F3, #0d47a1); }
+  .btn-next { background: linear-gradient(135deg, #00897b, #00695c); }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .btn-warn { background: linear-gradient(135deg, #e65100, #bf360c); }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { flex: 1; }
+  .btn small { display: block; font-size: 11px; font-weight: 500; opacity: 0.8; margin-top: 2px; }
+  .result-box { border-radius: 12px; padding: 14px; margin-top: 14px; }
+  .result-box.wrong { background: #2d1515; border: 1px solid #c62828; }
+  .result-box.correct { background: #0d2d1a; border: 1px solid #2e7d32; }
+  .result-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .result-box.wrong .result-label { color: var(--bad); }
+  .result-box.correct .result-label { color: var(--ok); }
+  .result-answer { font-size: 13px; line-height: 1.6; }
+  .result-box.wrong .result-answer { color: #ffcdd2; }
+  .result-box.correct .result-answer { color: #cce0cc; }
+  .hits { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .hits b { color: var(--text2); font-weight: 600; }
+  .score-circle { width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 4px auto 16px; font-size: 32px; font-weight: 900; }
+  .score-great { background: linear-gradient(135deg, #2e7d32, #1b5e20); color: #a5d6a7; }
+  .score-good { background: linear-gradient(135deg, #f57c00, #e65100); color: #ffe0b2; }
+  .score-low { background: linear-gradient(135deg, #c62828, #b71c1c); color: #ffcdd2; }
+  .score-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; text-align: center; }
+  .score-sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; text-align: center; }
+  .mistake-item { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; border-left: 3px solid var(--bad); }
+  .mistake-q { font-size: 12px; color: #aabbcc; margin-bottom: 6px; }
+  .mistake-a { font-size: 12px; color: #81c784; line-height: 1.5; }
+  .summary { display: flex; gap: 8px; margin-bottom: 4px; }
+  .summary div { flex: 1; background: var(--bg); border-radius: 10px; padding: 10px; text-align: center; }
+  .summary b { display: block; font-size: 20px; }
+  .summary span { font-size: 11px; color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">⚙️</div>
+  <h1>PumpTrainer</h1>
+  <p>Подготовка к экзамену · 5 разряд · АГПЗ</p>
+</div>
+
+<!-- Главный экран -->
+<div id="startScreen" style="width:100%;max-width:480px">
+  <div class="card">
+    <div class="summary">
+      <div><b id="sumRounds">0</b><span>раундов</span></div>
+      <div><b id="sumPct">—</b><span>верных</span></div>
+      <div><b id="sumMist">0</b><span>на повтор</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Режим</div>
+    <button class="btn btn-primary" onclick="startQuiz('exam')">🎯 Экзамен<small>5 случайных вопросов</small></button>
+    <button class="btn btn-next" onclick="startQuiz('all')">📚 Все вопросы<small id="allCount">по порядку тем</small></button>
+    <button class="btn btn-warn" id="btnMistakes" onclick="startQuiz('mistakes')">🔁 Работа над ошибками<small id="mistCount"></small></button>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Темы и твой результат</div>
+    <div id="topicList"></div>
+  </div>
+
+  <button class="btn btn-ghost" onclick="resetStats()" style="max-width:480px">Сбросить статистику</button>
+</div>
+
+<!-- Вопрос -->
+<div class="card hidden" id="questionScreen">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="question-num" id="questionNum">Вопрос 1 из 5</div>
+  <div class="topic-badge" id="topicBadge"></div>
+  <div class="question-text" id="questionText"></div>
+  <textarea id="answerInput" placeholder="Пиши своими словами..."></textarea>
+  <div class="btn-row" id="checkRow">
+    <button class="btn btn-ghost" onclick="giveUp()">Не знаю</button>
+    <button class="btn btn-primary" id="checkBtn" onclick="checkAnswer()">Проверить</button>
+  </div>
+  <div class="result-box hidden" id="resultBox">
+    <div class="result-label" id="resultLabel"></div>
+    <div class="result-answer" id="resultAnswer"></div>
+    <div class="hits" id="resultHits"></div>
+  </div>
+  <div class="btn-row hidden" id="afterRow">
+    <button class="btn btn-ghost hidden" id="overrideBtn" onclick="markCorrect()">Я ответил верно</button>
+    <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Дальше →</button>
+  </div>
+</div>
+
+<!-- Итог -->
+<div class="card hidden" id="scoreScreen">
+  <div class="score-circle" id="scoreCircle"></div>
+  <div class="score-title" id="scoreTitle"></div>
+  <div class="score-sub" id="scoreSub"></div>
+  <div id="mistakesList"></div>
+  <button class="btn btn-primary" onclick="startQuiz(lastMode)">🔄 Ещё раунд</button>
+  <button class="btn btn-ghost" onclick="goHome()">На главную</button>
+</div>
+
+<script>
+/* ---------- Вопросы ----------
+   keys — группы синонимов: группа засчитана, если в ответе есть любое слово из неё.
+   need — сколько групп нужно для зачёта. */
+const TOPICS = [
+  { id:"Потоки", icon:"🔵", title:"Потоки и схемы установки 60/70" },
+  { id:"Пуск насоса", icon:"⚡", title:"Пуск и остановка насоса" },
+  { id:"Кавитация", icon:"🔥", title:"Кавитация" },
+  { id:"Торцевое уплотнение", icon:"🛡️", title:"Торцевые уплотнения" },
+  { id:"Plan 11+52", icon:"💧", title:"Plan 11 + 52" },
+  { id:"Взрывозащита", icon:"💥", title:"Взрывозащита Exde" },
+  { id:"Колонны", icon:"🏭", title:"Колонны — ректификация" },
+  { id:"Обход", icon:"👀", title:"Обход оборудования" },
+  { id:"Аварии", icon:"🚨", title:"Аварийные ситуации" }
+];
+
+const ALL_QUESTIONS = [
+  { id:1, topic:"Потоки", q:"Начальник: «PA-001A работает. Откуда берёт жидкость и куда подаёт?»",
+    keys:[["70","семидесят","осушк"],["шфлу","сырь"],["депропан","колонн"],["питани","вход"]], need:2,
+    answer:"PA-001A — сырьевой насос. Берёт ШФЛУ с установки 70 (после осушки) и подаёт на вход депропанизатора как питание колонны. Не орошение — орошение качают PA-002." },
+  { id:2, topic:"Потоки", q:"«Два потока с нагнетания PA-002A. Куда идёт жидкость?»",
+    keys:[["орошени","флегм","рефлюкс","обратно","верх"],["вывод","товарн","продукт","склад","парк"],["пропан"]], need:2,
+    answer:"С нагнетания поток делится: часть — обратно на верх депропанизатора (орошение/флегма), часть — вывод товарного пропана. Берёт из рефлюксной ёмкости депропанизатора." },
+  { id:3, topic:"Потоки", q:"«Чем бутановые 62-PA-001 отличаются от пропановых PA-002 по конструкции?»",
+    keys:[["два колес","две ступ","2 колес","2 ступ","двухступ","2-ступ","2х ступ","колеса"],["160","мощн","кВт","квт"],["напор","тяжел"]], need:2,
+    answer:"Бутановые — 2 рабочих колеса (2 ступени), пропановые — 1 ступень. Мощность: 160 кВт против 132 кВт. Бутан тяжелее — нужен больший напор." },
+  { id:4, topic:"Пуск насоса", q:"«Команда запустить PA-001B после суточного простоя. Порядок проверок.»",
+    keys:[["масл"],["теплоносит","бачок","бачк"],["оборотн","вод"],["датчик","кип"],["заполн","стравит","воздух"],["всас"],["нагнетан"]], need:4,
+    answer:"1) Масло в картере и маслёнке. 2) Теплоноситель в бачке. 3) Оборотная вода. 4) Датчики на месте. 5) Насос заполнен, стравить воздух. 6) Всас открыт, нагнетание закрыто. 7) Доклад → пуск → следить за давлением → открыть нагнетание." },
+  { id:5, topic:"Кавитация", q:"«Запустил насос — давление не растёт, гудит, ток скачет. Что происходит и что делаешь?»",
+    keys:[["кавитац"],["пузыр","пар"],["старш","доклад","доложи"],["останов","стоп","отключ"],["уровен","емкост","всас"]], need:3,
+    answer:"Кавитация — паровые пузырьки на всасе (не воздух!). Доложить старшему, по команде закрыть нагнетание и остановить насос, проверить уровень в ёмкости на всасе." },
+  { id:6, topic:"Торцевое уплотнение", q:"«Уровень в бачке торцевого уплотнения упал. Что делаешь и чем опасно?»",
+    keys:[["старш","доклад","доложи"],["долив","долить","добав"],["перегре","разруш","износ"],["загазов","утечк","пропуск","выйдет"],["пожар","взрыв"]], need:3,
+    answer:"Доложить старшему. По команде долить теплоноситель. Опасность: торцы перегреются и разрушатся — пропан/бутан выйдет наружу — загазованность, пожар, взрыв." },
+  { id:7, topic:"Plan 11+52", q:"«Что такое Plan 11? Зачем нужен?»",
+    keys:[["нагнетани"],["камер","уплотнен","торц"],["охлажд","охлади"],["промыв","смыв"]], need:3,
+    answer:"Plan 11 — промывка: поток с нагнетания подаётся в камеру торцевого уплотнения — охлаждает и промывает торцы. Насос сам себя промывает. Plan 52 — бачок с теплоносителем. Вместе = два барьера защиты." },
+  { id:8, topic:"Взрывозащита", q:"«На двигателе маркировка Exde. Что означает?»",
+    keys:[["взрывонепрониц","оболочк","корпус"],["не выйд","не выход","наружу","внутри"],["искр","надежн"],["загазов","взрывоопас","опасн зон"]], need:2,
+    answer:"Ex d — взрывонепроницаемая оболочка (если взрыв внутри — не выйдет наружу). Ex e — повышенная надёжность (нет искр в нормальном режиме). Применяется в загазованных зонах." },
+  { id:9, topic:"Колонны", q:"«Что происходит в депропанизаторе? Простыми словами.»",
+    keys:[["ректификац","разделен","разделя"],["пропан"],["верх","легк"],["куб","низ","тяжел"],["орошен","флегм"]], need:3,
+    answer:"Ректификация — разделение ШФЛУ. Пропан (лёгкий) уходит с верха колонны. Бутан+ШФЛУ (тяжёлые) стекают в куб. Орошение возвращается наверх для чистоты разделения." },
+  { id:10, topic:"Колонны", q:"«Что входит в дебутанизатор и что выходит сверху и снизу?»",
+    keys:[["депропан","остаток"],["бутан"],["шфлу"],["62-pa","62 pa","62pa","орошен"],["pa-001c","001c","товарн"]], need:3,
+    answer:"Входит остаток из куба депропанизатора — бутан+ШФЛУ (пропана уже нет). Верх: бутан → качают 62-PA-001 на орошение и вывод. Куб: очищенное ШФЛУ → товарный продукт, качает PA-001C." },
+  { id:11, topic:"Обход", q:"«Что проверяешь на обходе у каждого насоса?»",
+    keys:[["масл"],["бачок","бачк","теплоносит"],["давлени","манометр"],["шум","стук"],["вибрац"],["утечк","пропуск","течь"]], need:3,
+    answer:"Масло в картере и маслёнке, теплоноситель в бачке, давление на манометрах (всас/нагнетание), посторонние шумы и вибрацию. Всё нештатное — доклад старшему." },
+  { id:12, topic:"Аварии", q:"«Установка 70 встала на 2 часа. Твои действия по насосам PA-001 A/B?»",
+    keys:[["старш","доклад","доложи"],["останов","стоп","отключ"],["нагнетан","задвижк"],["команд"],["pa-002","колонн","остатк"]], need:3,
+    answer:"Докладываю старшему. По команде останавливаю PA-001 A/B, закрываю нагнетание. PA-002 и 62-PA-001 пока не трогаю — колонны работают на остатке. Жду команды старшего." }
+];
+
+/* ---------- Telegram ---------- */
+const tg = window.Telegram && window.Telegram.WebApp;
+const inTg = !!(tg && tg.initData !== undefined && tg.platform && tg.platform !== 'unknown');
+if (tg) {
+  try {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor && tg.setHeaderColor('#0f1923');
+    tg.setBackgroundColor && tg.setBackgroundColor('#0f1923');
+    tg.BackButton.onClick(() => {
+      if (!document.getElementById('questionScreen').classList.contains('hidden')) {
+        tg.showConfirm ? tg.showConfirm('Выйти из раунда? Прогресс раунда не сохранится.', ok => { if (ok) goHome(); }) : goHome();
+      } else goHome();
+    });
+  } catch (e) {}
+}
+function haptic(type) {
+  try {
+    if (!tg || !tg.HapticFeedback) return;
+    if (type === 'ok' || type === 'bad') tg.HapticFeedback.notificationOccurred(type === 'ok' ? 'success' : 'error');
+    else tg.HapticFeedback.impactOccurred('light');
+  } catch (e) {}
+}
+
+/* ---------- Хранилище: Telegram CloudStorage (синхронизируется между устройствами) или localStorage ---------- */
+const STORE_KEY = 'pumptrainer_v1';
+let stats = { rounds: 0, answered: 0, correct: 0, topics: {}, mistakes: [] };
+
+function loadStats(cb) {
+  const apply = raw => {
+    try { if (raw) stats = Object.assign(stats, JSON.parse(raw)); } catch (e) {}
+    cb();
+  };
+  try {
+    if (inTg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
+      tg.CloudStorage.getItem(STORE_KEY, (err, val) => {
+        if (!err && val) apply(val);
+        else { let l = null; try { l = localStorage.getItem(STORE_KEY); } catch (e) {} apply(l); }
+      });
+      return;
+    }
+  } catch (e) {}
+  let l = null; try { l = localStorage.getItem(STORE_KEY); } catch (e) {}
+  apply(l);
+}
+function saveStats() {
+  const raw = JSON.stringify(stats);
+  try { localStorage.setItem(STORE_KEY, raw); } catch (e) {}
+  try { if (inTg && tg.CloudStorage && tg.isVersionAtLeast('6.9')) tg.CloudStorage.setItem(STORE_KEY, raw, () => {}); } catch (e) {}
+}
+function resetStats() {
+  const doReset = () => {
+    stats = { rounds: 0, answered: 0, correct: 0, topics: {}, mistakes: [] };
+    saveStats(); renderHome();
+  };
+  if (tg && tg.showConfirm && inTg) tg.showConfirm('Сбросить всю статистику?', ok => { if (ok) doReset(); });
+  else if (confirm('Сбросить всю статистику?')) doReset();
+}
+
+/* ---------- Логика ---------- */
+let questions = [], current = 0, score = 0, roundMistakes = [], lastMode = 'exam', answeredCurrent = false, lastWasCorrect = false;
+
+const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[‐‑–—]/g, '-').replace(/\s+/g, ' ');
+function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function show(id) {
+  ['startScreen', 'questionScreen', 'scoreScreen'].forEach(s => document.getElementById(s).classList.toggle('hidden', s !== id));
+  try { if (tg && inTg) id === 'startScreen' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+
+function renderHome() {
+  document.getElementById('sumRounds').textContent = stats.rounds;
+  document.getElementById('sumPct').textContent = stats.answered ? Math.round(stats.correct / stats.answered * 100) + '%' : '—';
+  document.getElementById('sumMist').textContent = stats.mistakes.length;
+  document.getElementById('allCount').textContent = ALL_QUESTIONS.length + ' вопросов по порядку тем';
+  const mb = document.getElementById('btnMistakes');
+  mb.disabled = stats.mistakes.length === 0;
+  document.getElementById('mistCount').textContent = stats.mistakes.length ? 'вопросов на повтор: ' + stats.mistakes.length : 'пока ошибок нет';
+
+  const list = document.getElementById('topicList');
+  list.innerHTML = '';
+  TOPICS.forEach(t => {
+    const st = stats.topics[t.id];
+    const row = document.createElement('div');
+    row.className = 'topic-item';
+    let cls = '', txt = 'нет данных';
+    if (st && st.a) {
+      const p = Math.round(st.c / st.a * 100);
+      txt = p + '%';
+      cls = p >= 80 ? 'good' : p >= 50 ? 'mid' : 'low';
+    }
+    row.innerHTML = `<span>${t.icon}</span><span class="name"></span><span class="stat ${cls}">${txt}</span>`;
+    row.querySelector('.name').textContent = t.title;
+    list.appendChild(row);
+  });
+}
+
+function startQuiz(mode) {
+  lastMode = mode;
+  if (mode === 'all') {
+    const order = TOPICS.map(t => t.id);
+    questions = [...ALL_QUESTIONS].sort((a, b) => order.indexOf(a.topic) - order.indexOf(b.topic));
+  } else if (mode === 'mistakes') {
+    questions = shuffle(ALL_QUESTIONS.filter(q => stats.mistakes.includes(q.id)));
+    if (!questions.length) { goHome(); return; }
+  } else {
+    questions = shuffle(ALL_QUESTIONS).slice(0, 5);
+  }
+  current = 0; score = 0; roundMistakes = [];
+  haptic();
+  show('questionScreen');
+  showQuestion();
+}
+
+function showQuestion() {
+  const q = questions[current], total = questions.length;
+  answeredCurrent = false;
+  document.getElementById('progressFill').style.width = ((current / total) * 100) + '%';
+  document.getElementById('questionNum').textContent = `Вопрос ${current + 1} из ${total}`;
+  document.getElementById('topicBadge').textContent = q.topic;
+  document.getElementById('questionText').textContent = q.q;
+  const inp = document.getElementById('answerInput');
+  inp.value = ''; inp.disabled = false;
+  document.getElementById('checkRow').classList.remove('hidden');
+  document.getElementById('resultBox').classList.add('hidden');
+  document.getElementById('afterRow').classList.add('hidden');
+  document.getElementById('overrideBtn').classList.add('hidden');
+  document.getElementById('nextBtn').textContent = current + 1 >= total ? 'Итоги →' : 'Дальше →';
+}
+
+function grade(text, q) {
+  const t = norm(text);
+  const hit = [], miss = [];
+  q.keys.forEach(group => {
+    const found = group.find(k => t.includes(norm(k)));
+    if (found) hit.push(found); else miss.push(group[0]);
+  });
+  return { ok: hit.length >= q.need, hit, miss };
+}
+
+function record(q, ok) {
+  stats.answered++;
+  if (ok) stats.correct++;
+  const ts = stats.topics[q.topic] || (stats.topics[q.topic] = { a: 0, c: 0 });
+  ts.a++; if (ok) ts.c++;
+  const i = stats.mistakes.indexOf(q.id);
+  if (ok && i >= 0) stats.mistakes.splice(i, 1);
+  if (!ok && i < 0) stats.mistakes.push(q.id);
+  saveStats();
+}
+
+function showResult(ok, q, hitsText) {
+  const box = document.getElementById('resultBox');
+  box.classList.remove('hidden');
+  box.className = 'result-box ' + (ok ? 'correct' : 'wrong');
+  document.getElementById('resultLabel').textContent = ok ? '✅ Правильно! Эталон:' : '❌ Не совсем. Правильный ответ:';
+  document.getElementById('resultAnswer').textContent = q.answer;
+  document.getElementById('resultHits').innerHTML = hitsText || '';
+  document.getElementById('checkRow').classList.add('hidden');
+  document.getElementById('afterRow').classList.remove('hidden');
+  document.getElementById('answerInput').disabled = true;
+  haptic(ok ? 'ok' : 'bad');
+  setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+
+function checkAnswer() {
+  const input = document.getElementById('answerInput').value.trim();
+  if (input.length < 5) {
+    if (tg && inTg && tg.showAlert) tg.showAlert('Напиши ответ хотя бы парой слов.'); else alert('Напиши ответ хотя бы парой слов.');
+    return;
+  }
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+  const q = questions[current];
+  const r = grade(input, q);
+  lastWasCorrect = r.ok;
+  if (r.ok) score++; else roundMistakes.push(q);
+  record(q, r.ok);
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let hits = `Засчитано смысловых пунктов: <b>${r.hit.length} из ${q.keys.length}</b> (нужно ${q.need}).`;
+  if (r.miss.length) hits += `<br>Не хватило: <b>${r.miss.map(esc).join(', ')}</b>`;
+  showResult(r.ok, q, hits);
+  if (!r.ok) document.getElementById('overrideBtn').classList.remove('hidden');
+}
+
+function giveUp() {
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+  const q = questions[current];
+  lastWasCorrect = false;
+  roundMistakes.push(q);
+  record(q, false);
+  showResult(false, q, 'Вопрос добавлен в «Работу над ошибками».');
+}
+
+// Проверка по ключевым словам не идеальна — если ответ по сути верный, можно засчитать вручную.
+function markCorrect() {
+  const q = questions[current];
+  if (lastWasCorrect) return;
+  lastWasCorrect = true;
+  score++;
+  roundMistakes = roundMistakes.filter(m => m.id !== q.id);
+  stats.correct++;
+  const ts = stats.topics[q.topic]; if (ts) ts.c++;
+  const i = stats.mistakes.indexOf(q.id); if (i >= 0) stats.mistakes.splice(i, 1);
+  saveStats();
+  const box = document.getElementById('resultBox');
+  box.className = 'result-box correct';
+  document.getElementById('resultLabel').textContent = '✅ Засчитано вручную. Эталон:';
+  document.getElementById('overrideBtn').classList.add('hidden');
+  haptic('ok');
+}
+
+function nextQuestion() {
+  haptic();
+  current++;
+  if (current >= questions.length) showScore();
+  else { showQuestion(); window.scrollTo(0, 0); }
+}
+
+function showScore() {
+  stats.rounds++;
+  saveStats();
+  show('scoreScreen');
+  const total = questions.length;
+  const ratio = score / total;
+  const circle = document.getElementById('scoreCircle');
+  circle.textContent = `${score}/${total}`;
+  const title = document.getElementById('scoreTitle'), sub = document.getElementById('scoreSub');
+  if (ratio >= 0.8) { circle.className = 'score-circle score-great'; title.textContent = 'Отлично! Готов к экзамену 💪'; sub.textContent = 'Начальник доволен. Так держать!'; }
+  else if (ratio >= 0.6) { circle.className = 'score-circle score-good'; title.textContent = 'Хорошо, но есть пробелы'; sub.textContent = 'Повтори ошибки и пройди ещё раз.'; }
+  else { circle.className = 'score-circle score-low'; title.textContent = 'Нужно повторить материал'; sub.textContent = 'Разбери ошибки и попробуй снова!'; }
+
+  const ml = document.getElementById('mistakesList');
+  ml.innerHTML = '';
+  if (!roundMistakes.length) {
+    ml.innerHTML = '<p style="color:#66bb6a;text-align:center;padding:10px">Ошибок нет! Идеально 🎉</p>';
+  } else {
+    const h = document.createElement('p');
+    h.style.cssText = 'color:#8899aa;font-size:12px;margin-bottom:12px';
+    h.textContent = 'Разбери ошибки:';
+    ml.appendChild(h);
+    roundMistakes.forEach(m => {
+      const d = document.createElement('div'); d.className = 'mistake-item';
+      const a = document.createElement('div'); a.className = 'mistake-q'; a.textContent = m.q;
+      const b = document.createElement('div'); b.className = 'mistake-a'; b.textContent = '✔ ' + m.answer;
+      d.append(a, b); ml.appendChild(d);
+    });
+  }
+  document.getElementById('progressFill').style.width = '100%';
+  haptic(ratio >= 0.6 ? 'ok' : 'bad');
+}
+
+function goHome() { renderHome(); show('startScreen'); }
+
+loadStats(() => { renderHome(); show('startScreen'); });
+</script>
+</body>
+</html>
